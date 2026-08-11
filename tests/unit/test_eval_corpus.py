@@ -70,3 +70,19 @@ def test_vendored_corpus_loads_cold() -> None:
     cases = DeFiVulnLabsCorpus.vendored().cases()
     assert len(cases) == 53
     assert sum(1 for c in cases if c.is_covered) == 34
+
+
+def test_case_order_is_platform_independent() -> None:
+    """Порядок кейсов должен быть побайтовым по имени на ЛЮБОЙ ОС.
+
+    `sorted(Path.glob(...))` сравнивает Path, а не строки: `WindowsPath` — без учёта
+    регистра, `PosixPath` — побайтово. Из-за этого закоммиченный eval-артефакт
+    переставлялся при регенерации на другой платформе (метрики те же, diff на сотни
+    строк), что подрывает заявленную воспроизводимость. Сортировка по `p.name`
+    одинакова везде — этот тест удерживает инвариант.
+    """
+    names = [c.name for c in DeFiVulnLabsCorpus.vendored().cases()]
+    assert names == sorted(names)
+    # Регистрозависимость — то, что и расходилось: 'DOS.sol' < 'DataLocation.sol' в
+    # побайтовом порядке ('O' < 'a') и наоборот при case-insensitive сравнении.
+    assert names.index("DOS.sol") < names.index("DataLocation.sol")

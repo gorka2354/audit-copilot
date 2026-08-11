@@ -30,7 +30,10 @@ def load_clean_sources() -> list[SoliditySource]:
     """Заведомо чистые контракты (любое срабатывание детектора на них = false positive)."""
     return [
         SoliditySource(path=p.name, code=p.read_text(encoding="utf-8", errors="ignore"))
-        for p in sorted(_CLEAN_DIR.glob("*.sol"))
+        # key=name, а не sorted(paths): `WindowsPath` сравнивается без учёта регистра,
+        # `PosixPath` — побайтово, поэтому голый sorted() по Path даёт РАЗНЫЙ порядок на
+        # разных ОС и артефакт eval дрейфует при регенерации. См. cases() ниже.
+        for p in sorted(_CLEAN_DIR.glob("*.sol"), key=lambda p: p.name)
     ]
 
 # keyword в нормализованном имени файла → ожидаемые det_key recon (None = blind spot).
@@ -167,7 +170,11 @@ class DeFiVulnLabsCorpus:
 
     def cases(self) -> list[EvalCase]:
         cases: list[EvalCase] = []
-        for path in sorted(self._test_dir.glob("*.sol")):
+        # Сортировка по имени-строке, а не по Path: сравнение Path зависит от ОС
+        # (Windows case-insensitive, POSIX побайтово), из-за чего порядок кейсов в
+        # закоммиченном артефакте менялся при регенерации на другой платформе —
+        # огромный шумный diff при идентичных метриках. Строка сортируется одинаково везде.
+        for path in sorted(self._test_dir.glob("*.sol"), key=lambda p: p.name):
             slug = normalize_name(path.name)
             vuln_class, expected = expected_for_slug(slug)
             # errors="ignore" — паритет с recon, чтобы не падать на не-utf8
