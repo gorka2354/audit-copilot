@@ -1,6 +1,8 @@
 # audit-copilot
 
 ![CI](https://github.com/gorka2354/audit-copilot/actions/workflows/ci.yml/badge.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Python](https://img.shields.io/badge/python-3.12-blue.svg)
 
 **AI-копилот аудита смарт-контрактов.** Автономный слой поверх статического движка
 детекторов: прогоняет контракт через детекторы, обогащает каждый сигнал контекстом
@@ -32,15 +34,17 @@ app/
 │   ├── llm/          LLM-провайдеры за единым портом (Ollama + Anthropic) + роутер с бюджетом
 │   ├── vectorstore/  pgvector И Qdrant за портом VectorStore (переключаются конфигом)
 │   └── embedder/     эмбеддинги за портом Embedder
-├── rag/           чанкинг → эмбеддинги → гибридный поиск (dense + BM25, RRF) → class-фильтр → реранк
+├── rag/           чанкинг → эмбеддинги → гибридный поиск (dense + полнотекст, RRF) → class-фильтр → реранк
 ├── agent/         агент-аудитор: recon → RAG(class) → LLM-синтез, провенанс цитат
 ├── eval/          измеримое качество: recall детекторов, faithfulness, cross-model judge, стоимость
 ├── api/           FastAPI (/audit, /search, /health)
 └── observability/ учёт токенов и стоимости (BudgetTracker)
 ```
 
-Статический движок — **внешний premium-компонент** за портом: адаптер `SecurityLabAnalyzer`
-импортирует детекторы по пути из `SECURITY_LAB_PATH` для live-аудита нового контракта. Но репо
+Статический движок — **отдельный проект** за портом:
+[`security-lab`](https://github.com/gorka2354/security-lab) (MIT) — white-hat лаборатория с
+эвристическими детекторами, Slither-обвязкой и Foundry-PoC. Адаптер `SecurityLabAnalyzer`
+импортирует его детекторы по пути из `SECURITY_LAB_PATH` для live-аудита нового контракта. Но репо
 **запускается вхолодную без него**: eval и RAG работают на vendored-ассетах — публичный корпус
 DeFiVulnLabs + записанный вывод движка через `ReplayAnalyzer`, база знаний в `app/rag/corpus/`.
 
@@ -101,6 +105,11 @@ make eval                    # detector-recall + FP-rate (offline, вхолод�
 make eval SAMPLE=5 EVAL_ARGS=--judge   # + агент на подвыборке + cross-model judge
 ```
 
+Метрики не просто печатаются — они **гейтят сборку**: регресс recall или рост FP-rate ниже
+базлайна валит CI. Проверяется это вхолодную, без движка, LLM и сети — вот эти два файла:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) (шаг «Eval gate») и
+[`tests/unit/test_recall_gate.py`](tests/unit/test_recall_gate.py).
+
 На публичном DeFiVulnLabs (53 MIT-репро, класс в имени файла), Wilson 95% CI:
 
 **Recall — три честных знаменателя**, а не самый льстивый:
@@ -110,9 +119,11 @@ make eval SAMPLE=5 EVAL_ARGS=--judge   # + агент на подвыборке 
 
 Это recall обёрнутого движка на публичном корпусе — не train=test автора детекторов.
 
-**Precision — FP-rate на заведомо чистых контрактах**: **4/6 (67%)** чистых контрактов
-получают ≥1 ложный флаг, в среднем 1.0 на контракт. Меру шума на минимальных репро не
-получить («лишний флаг там ≠ FP»), поэтому меряем отдельным корпусом корректного кода.
+**Precision — FP-rate на заведомо чистых контрактах**: **4/6 (67%)** [30%, 90%] чистых
+контрактов получают ≥1 ложный флаг, в среднем 1.0 на контракт. Интервал здесь шире, чем у
+recall, и это ровно тот случай, когда его нельзя не показать: на шести контрактах точечные
+67% выглядят доказательнее, чем есть. Меру шума на минимальных репро не получить («лишний
+флаг там ≠ FP»), поэтому меряем отдельным корпусом корректного кода.
 
 **Провенанс цитат — инвариант, не метрика**: источник каждой цитаты конструктивно есть в
 переданном контексте (структурная faithfulness = 1.0 by design). Это гарантия, а не
@@ -146,9 +157,10 @@ class SlitherAnalyzer:                       # реализует порт Stati
         return [_to_finding(r) for r in raw]  # нормализовать в доменный Finding
 ```
 
-security-lab — просто первый адаптер (`SecurityLabAnalyzer`); подключение второго движка
-не трогает ни агента, ни RAG, ни API. `ReplayAnalyzer` — тот же порт поверх записанного
-вывода движка: eval воспроизводится вхолодную, без приватного security-lab.
+[`security-lab`](https://github.com/gorka2354/security-lab) — просто первый адаптер
+(`SecurityLabAnalyzer`); подключение второго движка не трогает ни агента, ни RAG, ни API.
+`ReplayAnalyzer` — тот же порт поверх записанного вывода движка: eval воспроизводится
+вхолодную, даже если security-lab не склонирован на диск.
 
 **Другой vectorstore** — так уже сделано: `pgvector` и `Qdrant` за портом `VectorStore`,
 переключаются одной переменной:
@@ -177,6 +189,9 @@ Anthropic уже там, добавить OpenAI = один адаптер.
 | 4 | FastAPI + docker-compose | ✅ |
 | 5 | Eval-харнесс: recall + faithfulness + cross-model judge + стоимость | ✅ |
 | 6 | CI + второй vectorstore (Qdrant) за портом | ✅ |
+| 7 | Classifier за портом: zero-shot эмбеддинг-классификатор + keyword-адаптер | ✅ |
+| 8 | Воспроизводимый eval: replay-фикстуры с sha256-пиннингом, три знаменателя recall, Wilson CI, гейт в CI ([#1](https://github.com/gorka2354/audit-copilot/pull/1)) | ✅ |
+| 9 | Runtime hardening: bounded executor, thread-safe бюджет, таймауты провайдеров, fan-out guard ([#2](https://github.com/gorka2354/audit-copilot/pull/2)) | ✅ |
 
 Каждый инкремент прошёл инженерное ревью плана и независимое ревью кода перед мержем.
 

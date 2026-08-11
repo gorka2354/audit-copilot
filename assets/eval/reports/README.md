@@ -2,7 +2,8 @@
 
 `detector-eval.md` / `detector-eval.json` — снимок detector-level eval, сгенерированный
 **вхолодную**: реальный движок через `ReplayAnalyzer` + публичный корпус DeFiVulnLabs, без
-приватного security-lab, без LLM-ключа и без сети.
+склонированного [`security-lab`](https://github.com/gorka2354/security-lab), без LLM-ключа
+и без сети.
 
 ## Воспроизвести
 

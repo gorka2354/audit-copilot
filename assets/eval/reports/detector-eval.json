@@ -684,6 +684,10 @@
     "total": 6,
     "flagged": 4,
     "flagged_fraction": 0.6666666666666666,
+    "flagged_fraction_ci": [
+      0.29998832134152864,
+      0.9032306674407831
+    ],
     "total_findings": 6,
     "avg_fp": 1.0
   }

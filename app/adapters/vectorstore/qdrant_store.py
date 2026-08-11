@@ -7,8 +7,8 @@ Postgres/pgvector, и на Qdrant без единой правки выше ад
 - dense-поиск — родной cosine Qdrant;
 - полнотекст — full-text payload index + `MatchText`. Qdrant `scroll` не ранжирует
   по релевантности (порядок ~ по point-id) и усекает до `top_k` первых совпадений,
-  поэтому sparse-сигнал грубее, чем BM25 в Postgres; для RRF это приемлемо (RRF
-  ранжирует по позиции, а не по score);
+  поэтому sparse-сигнал грубее, чем ранжированный `ts_rank_cd` в Postgres; для RRF
+  это приемлемо (RRF ранжирует по позиции, а не по score);
 - `Chunk.id` — произвольная строка, а point id в Qdrant обязан быть UUID/int, поэтому
   id детерминированно хешируется в UUID (`uuid5`), а оригинал лежит в payload;
 - отсутствующий класс пишем как `general` при записи — эквивалент COALESCE в pgvector;

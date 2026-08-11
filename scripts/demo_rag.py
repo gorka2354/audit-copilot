@@ -38,7 +38,7 @@ def main() -> int:
 
     try:
         results = hybrid_retrieve(args.query, embedder, store, top_k=args.top_k)
-        print(f"запрос: {args.query}  (гибрид dense+BM25 → RRF)")
+        print(f"запрос: {args.query}  (гибрид dense+полнотекст → RRF)")
         print("═" * 60)
         for r in results:
             snippet = " ".join(r.chunk.content.split())[:220]
