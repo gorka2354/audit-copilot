@@ -9,7 +9,7 @@ import pytest
 from app.agent.auditor import _MAX_FINDINGS, audit_contract
 from app.domain.llm import LLMError, LLMResponse, Message, TokenUsage
 from app.domain.models import CodeLocation, Finding, Severity, SoliditySource
-from app.domain.rag import Chunk, RetrievedChunk
+from app.domain.rag import Chunk, EmbedTask, RetrievedChunk
 from app.rag.classify import KeywordClassifier
 
 _KW = KeywordClassifier()
@@ -32,7 +32,9 @@ class _FakeEmbedder:
     def __init__(self) -> None:
         self.embed_calls = 0
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
         self.embed_calls += 1
         return [[0.1, 0.2, 0.3] for _ in texts]
 

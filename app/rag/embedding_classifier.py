@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 from app.domain.ports import Embedder
+from app.domain.rag import EmbedTask
 from app.rag.classify import CLASS_DESCRIPTIONS
 
 
@@ -22,10 +23,15 @@ class EmbeddingClassifier:
         self._embedder = embedder
         self._threshold = threshold
         self._classes = list(CLASS_DESCRIPTIONS)
-        self._prototypes = embedder.embed(list(CLASS_DESCRIPTIONS.values()))
+        # Обе стороны сравнения — одна и та же задача. Пометить прототипы документами,
+        # а вход запросом значило бы развести их по разным подпространствам модели и
+        # ухудшить ровно тот косинус, на котором держится классификация.
+        self._prototypes = embedder.embed(
+            list(CLASS_DESCRIPTIONS.values()), task=EmbedTask.CLASSIFICATION
+        )
 
     def classify(self, text: str) -> str:
-        vectors = self._embedder.embed([text])
+        vectors = self._embedder.embed([text], task=EmbedTask.CLASSIFICATION)
         if not vectors:
             return "general"
         query = vectors[0]

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.domain.rag import Chunk, RetrievedChunk
+from app.domain.rag import Chunk, EmbedTask, RetrievedChunk
 from app.rag.classify import KeywordClassifier
 from app.rag.ingest import collect_vendored_corpus, ingest
 
@@ -11,7 +11,9 @@ class _FakeEmbedder:
     name = "fake"
     dimension = 3
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
         return [[0.1, 0.2, 0.3] for _ in texts]
 
 

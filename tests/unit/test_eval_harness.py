@@ -7,7 +7,7 @@ import json
 from app.adapters.llm.router import LLMRouter
 from app.domain.llm import LLMResponse, Message, TokenUsage
 from app.domain.models import CodeLocation, Finding, Severity, SoliditySource
-from app.domain.rag import Chunk, RetrievedChunk
+from app.domain.rag import Chunk, EmbedTask, RetrievedChunk
 from app.eval.corpus import EvalCase
 from app.eval.harness import run_agent_eval, run_clean_eval, run_detector_eval
 from app.eval.report import render_json, render_markdown
@@ -50,7 +50,9 @@ class _FakeEmbedder:
     name = "fake"
     dimension = 3
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
         return [[0.1, 0.2, 0.3] for _ in texts]
 
 

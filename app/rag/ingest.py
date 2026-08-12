@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from app.domain.ports import Classifier, Embedder, VectorStore
-from app.rag.chunk import chunk_text
+from app.rag.chunk import CHUNK_MAX_CHARS, CHUNK_OVERLAP, chunk_text
 
 _EMBED_BATCH = 64
 
@@ -52,8 +52,8 @@ def ingest(
     store: VectorStore,
     classifier: Classifier,
     *,
-    max_chars: int = 1200,
-    overlap: int = 150,
+    max_chars: int = CHUNK_MAX_CHARS,
+    overlap: int = CHUNK_OVERLAP,
 ) -> int:
     """Проиндексировать документы (подокументный replace); вернуть число чанков."""
     total = 0

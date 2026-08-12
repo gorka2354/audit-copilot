@@ -9,8 +9,16 @@ from __future__ import annotations
 
 from app.domain.rag import Chunk
 
+# Параметры нарезки — единый источник правды. Их обязаны разделять прод-ingest, скрипт
+# записи фикстур и офлайн-гейт: разъедься они, и гейт считал бы метрики на чанках,
+# которых в проде не существует, оставаясь при этом зелёным.
+CHUNK_MAX_CHARS = 1200
+CHUNK_OVERLAP = 150
 
-def chunk_text(text: str, source: str, *, max_chars: int = 1200, overlap: int = 150) -> list[Chunk]:
+
+def chunk_text(
+    text: str, source: str, *, max_chars: int = CHUNK_MAX_CHARS, overlap: int = CHUNK_OVERLAP
+) -> list[Chunk]:
     """Разбить текст на чанки. Каждый чанк ≤ ``max_chars + overlap`` — на границе
     абзацев к новому чанку может приклеиться overlap-хвост предыдущего.
     """

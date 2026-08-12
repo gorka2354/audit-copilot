@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.config import Settings
+from app.domain.rag import EmbedTask
 from app.rag.classify import KeywordClassifier, build_classifier
 from app.rag.embedding_classifier import EmbeddingClassifier
 
@@ -15,7 +16,9 @@ class _KeywordishEmbedder:
     name = "fake"
     dimension = 2
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
         return [[1.0, 0.0] if "reentran" in t.lower() else [0.0, 1.0] for t in texts]
 
 
@@ -23,7 +26,9 @@ class _EmptyEmbedder:
     name = "fake"
     dimension = 2
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
         return []
 
 

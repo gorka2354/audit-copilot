@@ -22,6 +22,7 @@ from app.domain.audit import AuditFinding, AuditReport
 from app.domain.llm import LLMError
 from app.domain.models import Finding, SoliditySource
 from app.domain.ports import Classifier, Embedder, LLMProvider, StaticAnalyzer, VectorStore
+from app.domain.rag import EmbedTask
 from app.observability.budget import BudgetExceeded
 from app.rag.classify import route_detector
 from app.rag.retrieve import retrieve_for_class
@@ -75,7 +76,11 @@ def audit_contract(
 
     # Батч-эмбеддинг всех query разом: эмбеддер удалённый и сериализует запросы,
     # поэтому один батч строго дешевле N одиночных вызовов на находку.
-    query_vectors = embedder.embed([_finding_query(f) for f in findings]) if findings else []
+    query_vectors = (
+        embedder.embed([_finding_query(f) for f in findings], task=EmbedTask.QUERY)
+        if findings
+        else []
+    )
     pairs = list(zip(findings, query_vectors, strict=True))
 
     def audit_one(finding: Finding, qv: list[float]) -> AuditFinding:
