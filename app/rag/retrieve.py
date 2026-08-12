@@ -32,10 +32,13 @@ def hybrid_retrieve(
     top_k: int = 5,
     candidates: int = 20,
 ) -> list[RetrievedChunk]:
-    """Гибрид: dense (cosine) + sparse (BM25) → Reciprocal Rank Fusion.
+    """Гибрид: dense (cosine) + sparse (полнотекст) → Reciprocal Rank Fusion.
 
     RRF сливает два ранжирования по рангам, а не по скорам — поэтому несравнимые
     величины (cosine-близость vs ts_rank) не требуют калибровки.
+
+    Sparse-ветвь — лексический полнотекст бэкенда (в pgvector это `ts_rank_cd`), а не
+    BM25: у `ts_rank_cd` нет ни насыщения TF, ни нормировки по длине документа.
     """
     query_vector = _embed_query(query, embedder)
     if query_vector is None:

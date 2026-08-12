@@ -58,7 +58,8 @@ ORDER BY embedding <=> %s::vector
 LIMIT %s
 """
 
-# BM25-подобный полнотекстовый поиск через встроенный full-text Postgres.
+# Лексический полнотекстовый поиск через встроенный full-text Postgres.
+# Это НЕ BM25: `ts_rank_cd` не насыщает TF и не нормирует по длине документа.
 _SEARCH_TEXT = """
 SELECT id, source, content, metadata,
        ts_rank_cd(content_tsv, plainto_tsquery('english', %s)) AS score

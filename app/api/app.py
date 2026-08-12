@@ -7,6 +7,7 @@ lifespan поднимает тяжёлые адаптеры (пул Postgres, э
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, asynccontextmanager
@@ -58,6 +59,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    # Без этого под uvicorn/docker вся цепочка аудита нема: uvicorn настраивает только
+    # свои логгеры (`uvicorn.*`), root остаётся без хендлеров, и `logging.info` из
+    # agent/rag молча отбрасывается. basicConfig — no-op, если root уже настроен, так
+    # что хостящее приложение со своим dictConfig этот вызов не перетирает.
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     app = FastAPI(
         title="audit-copilot",
         version="0.1.0",

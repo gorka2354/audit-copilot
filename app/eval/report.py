@@ -39,11 +39,16 @@ def render_markdown(
         ]
     if clean is not None:
         frac = clean.flagged_fraction
+        # Интервал здесь нужнее, чем у recall: чистых контрактов единицы, и точечная
+        # цифра выглядит доказательнее, чем есть. Показывать CI только у выгодных
+        # метрик — избирательная честность, поэтому самая слабая идёт с интервалом.
+        fp_lo, fp_hi = wilson_interval(clean.flagged, clean.total)
         lines += [
             "",
             "## Precision (false-positive rate на заведомо чистых контрактах)",
             f"- чистых контрактов: {clean.total}",
-            f"- с ложным срабатыванием: {clean.flagged}/{clean.total} ({frac:.0%})",
+            f"- с ложным срабатыванием: {clean.flagged}/{clean.total} "
+            f"({frac:.0%}) [{fp_lo:.0%}, {fp_hi:.0%}]",
             f"- среднее ложных флагов: {clean.avg_fp:.2f} на контракт",
         ]
     if agent is not None:
@@ -122,6 +127,7 @@ def render_json(
             "total": clean.total,
             "flagged": clean.flagged,
             "flagged_fraction": clean.flagged_fraction,
+            "flagged_fraction_ci": list(wilson_interval(clean.flagged, clean.total)),
             "total_findings": clean.total_findings,
             "avg_fp": clean.avg_fp,
         }

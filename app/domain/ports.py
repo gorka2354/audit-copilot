@@ -104,7 +104,7 @@ class VectorStore(Protocol):
     def search_text(
         self, query: str, *, top_k: int = 5, vuln_class: str | None = None
     ) -> list[RetrievedChunk]:
-        """Полнотекстовый (BM25) поиск. `vuln_class` сужает до класса + general."""
+        """Полнотекстовый поиск (лексический, не BM25). `vuln_class` сужает до класса + general."""
         ...
 
     def close(self) -> None:
