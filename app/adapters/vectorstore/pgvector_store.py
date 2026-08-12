@@ -22,6 +22,7 @@ import psycopg
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
 
+from app.domain.lexical import or_tsquery
 from app.domain.rag import Chunk, RetrievedChunk
 
 _SCHEMA = """
@@ -34,9 +35,29 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx
     ON chunks USING hnsw (embedding vector_cosine_ops);
+"""
+
+# Конфигурация full-text. Корпус двуязычный (русская проза + латинские технические
+# термины), но запросы к базе знаний — английские, а все ключевые термины
+# (`reentrancy`, `ecrecover`, `nonReentrant`, `ERC-4626`) латиница, которую `english`
+# стеммит правильно. Конкатенация `to_tsvector('english',c) || to_tsvector('russian',c)`
+# рассматривалась и отвергнута: `||` сдвигает позиции правого операнда на длину левого,
+# а `ts_rank_cd` — cover density ПО ПОЗИЦИЯМ, то есть склейка сломала бы ровно то
+# ранжирование, ради которого sparse-ветвь существует.
+_TSV_CONFIG = "english"
+
+_SCHEMA_TSV = f"""
 ALTER TABLE chunks ADD COLUMN IF NOT EXISTS content_tsv tsvector
-    GENERATED ALWAYS AS (to_tsvector('english', content)) STORED;
+    GENERATED ALWAYS AS (to_tsvector('{_TSV_CONFIG}', content)) STORED;
 CREATE INDEX IF NOT EXISTS chunks_tsv_idx ON chunks USING gin (content_tsv);
+"""
+
+# Выражение generated-колонки, как его хранит Postgres (нормализованное).
+_TSV_EXPR = """
+SELECT pg_get_expr(d.adbin, d.adrelid)
+FROM pg_attribute a
+JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+WHERE a.attrelid = 'chunks'::regclass AND a.attname = 'content_tsv'
 """
 
 _UPSERT = """
@@ -54,19 +75,30 @@ _SEARCH = """
 SELECT id, source, content, metadata, 1 - (embedding <=> %s::vector) AS score
 FROM chunks
 WHERE (%s::text IS NULL OR COALESCE(metadata->>'class', 'general') IN (%s, 'general'))
-ORDER BY embedding <=> %s::vector
+ORDER BY embedding <=> %s::vector, id ASC
 LIMIT %s
 """
 
 # Лексический полнотекстовый поиск через встроенный full-text Postgres.
 # Это НЕ BM25: `ts_rank_cd` не насыщает TF и не нормирует по длине документа.
-_SEARCH_TEXT = """
+#
+# `to_tsquery` с заранее собранным OR-выражением, а НЕ `plainto_tsquery`: последний
+# склеивает токены через `&`, поэтому запрос из 7-10 слов (а именно такие приходят и из
+# gold-set, и из `auditor.py::_finding_query`) требовал присутствия всех лексем в одном
+# чанке и почти всегда возвращал пусто — sparse-ветвь была мертва, а RRF вырождался в
+# чистый dense. Аргумент собирает `app.domain.lexical.or_tsquery`, он же прореживает
+# токены до `[\\w]` — `to_tsquery` парсит свой вход как выражение, и недоверенный текст
+# с апострофом или двоеточием иначе даёт `syntax error in tsquery`.
+#
+# `id` во втором ключе сортировки — детерминизм: без него порядок при равных score
+# отдан на откуп плану выполнения, а поверх этого считаются метрики качества.
+_SEARCH_TEXT = f"""
 SELECT id, source, content, metadata,
-       ts_rank_cd(content_tsv, plainto_tsquery('english', %s)) AS score
+       ts_rank_cd(content_tsv, to_tsquery('{_TSV_CONFIG}', %s)) AS score
 FROM chunks
-WHERE content_tsv @@ plainto_tsquery('english', %s)
+WHERE content_tsv @@ to_tsquery('{_TSV_CONFIG}', %s)
   AND (%s::text IS NULL OR COALESCE(metadata->>'class', 'general') IN (%s, 'general'))
-ORDER BY score DESC
+ORDER BY score DESC, id ASC
 LIMIT %s
 """
 
@@ -159,6 +191,25 @@ class PgVectorStore:
                 _register_vector(conn)  # conn-режим: расширение + register до схемы
             # в pool-режиме расширение и register уже сделал configure на этом коннекшне
             conn.execute(_SCHEMA.format(dim=self._dimension))
+            self._ensure_tsv_column(conn)
+
+    @staticmethod
+    def _ensure_tsv_column(conn: psycopg.Connection) -> None:
+        """Создать `content_tsv` — и пересоздать, если выражение устарело.
+
+        Без этой проверки смена full-text конфигурации не доезжает до уже существующей
+        БД: `ADD COLUMN IF NOT EXISTS` видит колонку и МОЛЧА ничего не делает, а выражение
+        generated-колонки обычным `ALTER` не меняется (`SET EXPRESSION` — только PG17+).
+        Результат был бы худшим из возможных: пустой контейнер в CI зелёный, а локальная
+        БД и любой существующий том продолжают искать по старому выражению. Тихое
+        расхождение прода с тестами — ровно то, от чего этот инкремент защищает.
+        """
+        row = conn.execute(_TSV_EXPR).fetchone()
+        expr = row[0] if row is not None else None
+        if expr is not None and f"'{_TSV_CONFIG}'::regconfig" not in expr:
+            # Индекс уходит вместе с колонкой — пересоздаётся ниже вместе с ней.
+            conn.execute("ALTER TABLE chunks DROP COLUMN content_tsv")
+        conn.execute(_SCHEMA_TSV)
 
     def add(self, chunks: list[Chunk], embeddings: list[list[float]]) -> None:
         params = self._rows(chunks, embeddings)
@@ -186,9 +237,15 @@ class PgVectorStore:
     def search_text(
         self, query: str, *, top_k: int = 5, vuln_class: str | None = None
     ) -> list[RetrievedChunk]:
+        # Пустой набор лексем (запрос из одних стоп-слов/пунктуации) отсекаем ЗДЕСЬ:
+        # `to_tsquery(cfg, '')` бросает `syntax error in tsquery`, и внутри SQL этой
+        # проверке места нет.
+        tsquery = or_tsquery(query)
+        if tsquery is None:
+            return []
         with self._connection() as conn:
             rows = conn.execute(
-                _SEARCH_TEXT, (query, query, vuln_class, vuln_class, top_k)
+                _SEARCH_TEXT, (tsquery, tsquery, vuln_class, vuln_class, top_k)
             ).fetchall()
         return self._to_results(rows)
 
