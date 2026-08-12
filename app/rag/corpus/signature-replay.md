@@ -1,28 +1,34 @@
+---
+class: signature
+license: MIT
+origin: authored
+---
+
 # Signature replay
 
-## Что это
-Подпись, задуманная как одноразовое разрешение, принимается повторно — на другой
-транзакции, в другом контракте или в другой сети — потому что в подписанные
-данные не включён nonce, срок, адрес контракта или chainId.
+## What it is
+A signature meant as a one-time authorization is accepted again — in another transaction,
+another contract, or another chain — because the signed data does not include a nonce, a
+deadline, the contract address, or the chain id.
 
-## Как возникает
-- Нет nonce → одну подпись предъявляют многократно.
-- Нет domain separator (EIP-712) → подпись валидна в другом контракте/сети.
-- `ecrecover` без проверки на нулевой адрес и malleability.
+## How it happens
+- No nonce, so one signature can be presented repeatedly.
+- No EIP-712 domain separator, so the signature is valid in a different contract or network.
+- `ecrecover` used without checking for the zero address and without handling malleability.
 
-## Признаки в коде
-- ecrecover/signature без nonce и срока действия;
-- отсутствие EIP-712 domain separator (eip712);
-- отсутствие проверки chainId; ERC-1271 для контрактных подписантов не учтён.
+## Signs in code
+- `ecrecover`/signature verification with no nonce and no expiry;
+- a missing EIP-712 domain separator;
+- no chain id in the signed payload; ERC-1271 contract signers not considered.
 
-## Как чинить
-- EIP-712 с domain separator (chainId + verifyingContract) и per-user nonce.
-- Срок действия (deadline) в подписанных данных.
-- Проверка `signer != address(0)`; поддержка ERC-1271 для смарт-кошельков.
+## How to fix
+- EIP-712 with a domain separator (chain id + verifying contract) and a per-user nonce.
+- A deadline inside the signed data.
+- Check `signer != address(0)`; support ERC-1271 for smart-contract wallets.
 
-## Пример
+## Example
 ```solidity
-// нет nonce, нет domain separator — replay на другой сети/контракте
+// no nonce, no domain separator — replayable on another chain or contract
 address signer = ecrecover(keccak256(abi.encodePacked(to, amount)), v, r, s);
 require(signer == owner);
 ```

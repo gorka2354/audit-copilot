@@ -28,15 +28,14 @@ sparse проверяется интеграционным тестом на н�
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from app.adapters.vectorstore.memory_store import InMemoryVectorStore
 from app.domain.ports import Classifier, Embedder
 from app.eval.retrieval import mrr, ndcg_at_k, recall_at_k
 from app.eval.retrieval_gold import GOLD_ASSISTED, GOLD_HUMAN, GoldSet
-from app.rag.chunk import chunk_text
 from app.rag.classify import KeywordClassifier
-from app.rag.ingest import collect_vendored_corpus
+from app.rag.ingest import collect_vendored_corpus, ingest
 from app.rag.retrieve import hybrid_retrieve, retrieve, retrieve_for_class
 
 TOP_K = 5
@@ -68,17 +67,14 @@ class VariantScores:
 
 
 def build_index(embedder: Embedder, classifier: Classifier | None = None) -> InMemoryVectorStore:
-    """Проиндексировать vendored-корпус тем же путём, что и прод-`ingest`."""
-    classifier = classifier or KeywordClassifier()
+    """Проиндексировать vendored-корпус ТЕМ ЖЕ кодом, что и прод.
+
+    Именно `ingest()`, а не своя копия его логики: иначе гейт со временем начал бы мерить
+    конвейер, которого в проде нет (front-matter, нарезка, простановка класса — всё это
+    живёт там и будет меняться). Разъехавшийся дубль оставался бы зелёным.
+    """
     store = InMemoryVectorStore()
-    for source, text in collect_vendored_corpus():
-        # `replace` — тот же способ проставить класс, что в проде (`app/rag/ingest.py`).
-        chunks = [
-            replace(chunk, metadata={"class": classifier.classify(chunk.content)})
-            for chunk in chunk_text(text, source)
-        ]
-        if chunks:
-            store.replace_source(source, chunks, embedder.embed([c.content for c in chunks]))
+    ingest(collect_vendored_corpus(), embedder, store, classifier or KeywordClassifier())
     return store
 
 

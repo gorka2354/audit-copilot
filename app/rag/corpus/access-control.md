@@ -1,29 +1,35 @@
+---
+class: access
+license: MIT
+origin: authored
+---
+
 # Access control
 
-## Что это
-Отсутствие или неверная проверка прав доступа: привилегированная функция (смена
-владельца, вывод средств, апгрейд, пауза) вызывается кем угодно, потому что нет
-`onlyOwner`, роли или иной authorization-проверки.
+## What it is
+A missing or incorrect permission check: a privileged function (transferring ownership,
+withdrawing funds, upgrading, pausing) can be called by anyone because there is no
+`onlyOwner`, no role, and no other authorization check.
 
-## Как возникает
-- Забыли модификатор на setter'е (`setOwner`, `setFeeTo`, `initialize`).
-- `public`/`external` вместо `internal` на чувствительной функции.
-- Неинициализированный владелец после деплоя (front-run `initialize`).
+## How it happens
+- The modifier was forgotten on a setter (`setOwner`, `setFeeTo`, `initialize`).
+- `public`/`external` used where `internal` was meant on a sensitive function.
+- Owner left uninitialized after deployment, so `initialize` can be front-run.
 
-## Признаки в коде
-- privileged setter без `onlyOwner`/`onlyRole`;
-- ungated `initialize` без защиты от повторного вызова;
-- отсутствие authorization guard на функции, меняющей критичное состояние.
+## Signs in code
+- a privileged setter without `onlyOwner`/`onlyRole`;
+- an ungated `initialize` with no protection against a second call;
+- no authorization guard on a function that changes critical state.
 
-## Как чинить
-- `onlyOwner`/`AccessControl` роли (OpenZeppelin) на всех привилегированных путях.
-- `initializer` modifier против повторной инициализации.
-- Принцип наименьших привилегий; двухшаговая передача владения.
+## How to fix
+- `onlyOwner` or `AccessControl` roles (OpenZeppelin) on every privileged path.
+- An `initializer` modifier against repeated initialization.
+- Least privilege, and two-step ownership transfer.
 
-## Пример
+## Example
 ```solidity
 address public owner;
-function setOwner(address o) external { // нет onlyOwner — любой перехватит владение
+function setOwner(address o) external { // no onlyOwner — anyone seizes ownership
     owner = o;
 }
 ```

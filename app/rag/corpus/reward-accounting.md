@@ -1,29 +1,35 @@
+---
+class: reward
+license: MIT
+origin: authored
+---
+
 # Reward accounting
 
-## Что это
-Ошибки в учёте наград стейкинга/фарминга: неверный порядок обновления
-checkpoint'а, дрейф аккумулятора `rewardPerToken`, возможность двойного клейма —
-пользователь забирает больше, чем начислено, за счёт остальных.
+## What it is
+Errors in staking or farming reward accounting: the checkpoint is updated in the wrong
+order, the `rewardPerToken` accumulator drifts, or a reward can be claimed twice — a user
+takes more than was accrued, at everyone else's expense.
 
-## Как возникает
-- Изменение стейка до обновления накопленной награды (checkpoint drift).
-- Аккумулятор `rewardPerTokenStored` обновляется не на всех путях.
-- Нет обнуления `rewards[user]` после выплаты → double-claim.
+## How it happens
+- The stake changes before the accrued reward is checkpointed (checkpoint drift).
+- The `rewardPerTokenStored` accumulator is not updated on every entry point.
+- `rewards[user]` is never zeroed after payout, allowing a double claim.
 
-## Признаки в коде
-- reward/accounting без `updateReward` модификатора на всех входах;
-- checkpoint обновляется после изменения баланса, а не до;
-- claim без сброса начисленного — double-claim.
+## Signs in code
+- reward accounting without an `updateReward` modifier on every entry point;
+- the checkpoint updated after the balance changes rather than before;
+- a claim that does not reset what was accrued.
 
-## Как чинить
-- Модификатор `updateReward(account)` на stake/withdraw/claim — до изменения стейка.
-- Единый аккумулятор `rewardPerToken`, обновляемый на каждом входе.
-- Обнулять начисленное в момент выплаты.
+## How to fix
+- An `updateReward(account)` modifier on stake/withdraw/claim — before the stake changes.
+- A single `rewardPerToken` accumulator, updated on every entry point.
+- Zero the accrued amount at the moment of payout.
 
-## Пример
+## Example
 ```solidity
-function stake(uint256 amt) external { // забыли updateReward ДО изменения стейка
-    balances[msg.sender] += amt;        // checkpoint drift → неверная награда
+function stake(uint256 amt) external { // updateReward missing BEFORE the stake changes
+    balances[msg.sender] += amt;        // checkpoint drift → wrong reward
     totalStaked += amt;
 }
 ```

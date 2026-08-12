@@ -1,27 +1,33 @@
+---
+class: precision
+license: MIT
+origin: authored
+---
+
 # Precision loss
 
-## Что это
-Целочисленная арифметика Solidity округляет вниз. Неверный порядок операций
-(divide before multiply), небезопасный downcast или потеря знаков приводят к
-систематической ошибке: нулевые доли, заниженные выплаты, дрейф учёта.
+## What it is
+Solidity integer arithmetic rounds down. The wrong order of operations (divide before
+multiply), an unsafe downcast, or lost decimals produce a systematic error: zero shares,
+understated payouts, accounting drift.
 
-## Как возникает
-- Деление до умножения: `(a / b) * c` теряет остаток против `a * c / b`.
-- Downcast `uint256 → uint128/uint64` без проверки диапазона.
-- Округление в пользу протокола/пользователя без явного контроля.
+## How it happens
+- Dividing before multiplying: `(a / b) * c` loses the remainder that `a * c / b` keeps.
+- Downcasting `uint256 → uint128/uint64` without a range check.
+- Rounding in favour of the protocol or the user without deciding the direction explicitly.
 
-## Признаки в коде
-- divide before multiply в расчёте долей/наград;
-- unsafe downcast (`uintN(x)`) без границы;
-- rounding/decimal-математика без учёта остатка.
+## Signs in code
+- divide-before-multiply in a share or reward computation;
+- an unsafe downcast (`uintN(x)`) with no bound check;
+- rounding or decimal maths that ignores the remainder.
 
-## Как чинить
-- Умножать до деления; фиксировать направление округления осознанно.
-- `SafeCast` (OpenZeppelin) для сужающих преобразований.
-- Масштабирование (WAD/RAY) для дробной арифметики.
+## How to fix
+- Multiply before dividing; choose the rounding direction deliberately.
+- Use `SafeCast` (OpenZeppelin) for narrowing conversions.
+- Scale fractional arithmetic (WAD/RAY).
 
-## Пример
+## Example
 ```solidity
-uint256 reward = (amount / totalSupply) * pool; // divide before multiply → округление в 0
-uint128 packed = uint128(bigValue);             // unsafe downcast, тихое усечение
+uint256 reward = (amount / totalSupply) * pool; // divide before multiply → rounds to 0
+uint128 packed = uint128(bigValue);             // unsafe downcast, silent truncation
 ```

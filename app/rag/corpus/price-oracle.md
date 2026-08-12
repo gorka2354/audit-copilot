@@ -1,27 +1,33 @@
+---
+class: oracle
+license: MIT
+origin: authored
+---
+
 # Price oracle manipulation
 
-## Что это
-Протокол берёт цену из манипулируемого источника — спотовой цены AMM-пула или
-устаревшего фида — и злоумышленник искажает её (flash-loan swap), чтобы занять,
-ликвидировать или вывести больше положенного.
+## What it is
+The protocol reads a price from a manipulable source — the spot price of an AMM pool or
+a stale feed — and an attacker distorts it (typically with a flash-loan swap) in order to
+borrow, liquidate, or withdraw more than they should.
 
-## Как возникает
-- Спотовая цена из `getReserves()`/`slot0` одного пула как источник истины.
-- Chainlink-фид без проверки staleness (`updatedAt`, `answeredInRound`).
-- Отсутствие TWAP и sanity-границ на цену.
+## How it happens
+- The spot price from a single pool's `getReserves()`/`slot0` is used as the source of truth.
+- A Chainlink feed is read without a staleness check (`updatedAt`, `answeredInRound`).
+- There is no TWAP and no sanity bound on the price.
 
-## Признаки в коде
-- price feed из спотового резерва AMM (spot price) без TWAP;
-- `latestAnswer`/`latestRoundData` без проверки свежести (staleness);
-- нет отклонения на аномальную цену от Chainlink/Pyth.
+## Signs in code
+- a price feed taken from an AMM spot reserve without a TWAP;
+- `latestAnswer`/`latestRoundData` consumed without checking freshness;
+- no rejection of an anomalous deviation from Chainlink/Pyth.
 
-## Как чинить
-- TWAP или несколько независимых оракулов, медиана.
-- Проверять `updatedAt` и допустимый интервал (staleness guard).
-- Границы на резкое отклонение цены между обновлениями.
+## How to fix
+- Use a TWAP, or several independent oracles and take the median.
+- Check `updatedAt` against an acceptable interval (staleness guard).
+- Bound how far the price may move between updates.
 
-## Пример
+## Example
 ```solidity
-// спотовая цена одного пула — манипулируется flash-loan swap
-uint256 price = reserve1 * 1e18 / reserve0; // нет TWAP, нет staleness
+// spot price of a single pool — manipulated by a flash-loan swap
+uint256 price = reserve1 * 1e18 / reserve0; // no TWAP, no staleness check
 ```

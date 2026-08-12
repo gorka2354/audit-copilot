@@ -26,8 +26,8 @@ from app.adapters.embedder.replay_embed import ReplayEmbedder, vector_key
 from app.config import get_settings
 from app.domain.rag import EmbedTask
 from app.eval.retrieval_gold import GOLD
-from app.rag.chunk import CHUNK_MAX_CHARS, CHUNK_OVERLAP, chunk_text
-from app.rag.ingest import collect_vendored_corpus
+from app.rag.classify import KeywordClassifier
+from app.rag.ingest import chunks_for, collect_vendored_corpus
 
 _ROUND = 6
 """Знаков после запятой в фикстуре. Косинус на 768 измерениях к 6 знакам нечувствителен,
@@ -35,11 +35,16 @@ _ROUND = 6
 
 
 def _corpus_chunk_texts() -> list[str]:
-    """Тексты чанков ровно в том виде, в каком их увидит `ingest`."""
+    """Тексты чанков ровно в том виде, в каком их увидит `ingest`.
+
+    Через `chunks_for`, а не своей нарезкой: любая копия этой логики рано или поздно
+    разъедется с продом, и записанные векторы перестанут соответствовать индексируемым
+    текстам — гейт при этом останется зелёным.
+    """
+    classifier = KeywordClassifier()
     texts: list[str] = []
-    for source, text in collect_vendored_corpus():
-        chunks = chunk_text(text, source, max_chars=CHUNK_MAX_CHARS, overlap=CHUNK_OVERLAP)
-        texts.extend(chunk.content for chunk in chunks)
+    for source, raw in collect_vendored_corpus():
+        texts.extend(chunk.content for chunk in chunks_for(source, raw, classifier))
     return texts
 
 

@@ -1,0 +1,15 @@
+---
+class: access
+source_id: SWC-108
+source_url: https://swcregistry.io/docs/SWC-108
+license: MIT
+retrieved: 2026-08-12
+---
+
+# State Variable Default Visibility
+
+## Description
+Labeling the visibility explicitly makes it easier to catch incorrect assumptions about who can access the variable.
+
+## Remediation
+Variables can be specified as being `public`, `internal` or `private`. Explicitly define visibility for all state variables.

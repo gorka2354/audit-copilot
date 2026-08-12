@@ -1,33 +1,40 @@
+---
+class: reentrancy
+license: MIT
+origin: authored
+---
+
 # Reentrancy
 
-## Что это
-Reentrancy возникает, когда контракт делает внешний вызов (external call) до того,
-как обновит собственное состояние. Вызываемый контракт может повторно войти
-(re-enter) в исходную функцию и увидеть устаревшее состояние — например, снять
-баланс несколько раз до его списания.
+## What it is
+Reentrancy happens when a contract makes an external call before it updates its own
+state. The callee can re-enter the original function and observe stale state — for
+example, withdrawing a balance several times before it is ever decremented.
 
-## Как возникает
-Нарушение порядка checks-effects-interactions (CEI): сначала перевод средств,
-потом запись состояния. Классика — `withdraw`, который шлёт эфир через
-`msg.sender.call{value: ...}` и только затем обнуляет баланс. Read-only reentrancy
-бьёт по view-функциям, которые читают согласованное на середине состояние.
+## How it happens
+A violation of checks-effects-interactions (CEI): funds move first, the state write
+comes second. The classic shape is a `withdraw` that sends ether through
+`msg.sender.call{value: ...}` and only afterwards zeroes the balance. Read-only
+reentrancy hits view functions that read state which is consistent only half-way
+through the transaction.
 
-## Признаки в коде
-- external call (`call`, `transfer`, `send`, низкоуровневый `call{value:}`) перед записью в storage;
-- отсутствие модификатора `nonReentrant`;
-- перевод средств до обновления `balances[...]`.
+## Signs in code
+- an external call (`call`, `transfer`, `send`, low-level `call{value:}`) before a
+  storage write;
+- no `nonReentrant` modifier;
+- funds transferred before `balances[...]` is updated.
 
-## Как чинить
-- Порядок CEI: сначала эффекты (запись состояния), потом interactions (внешний вызов).
-- Reentrancy guard (`nonReentrant`, OpenZeppelin `ReentrancyGuard`).
-- Pull-over-push для вывода средств.
+## How to fix
+- Follow CEI: effects (state writes) first, interactions (external calls) after.
+- Add a reentrancy guard (`nonReentrant`, OpenZeppelin `ReentrancyGuard`).
+- Prefer pull-over-push for withdrawals.
 
-## Пример
+## Example
 ```solidity
 function withdraw(uint256 amount) external {
     require(balances[msg.sender] >= amount);
-    (bool ok, ) = msg.sender.call{value: amount}(""); // external call ПЕРЕД записью
+    (bool ok, ) = msg.sender.call{value: amount}(""); // external call BEFORE the write
     require(ok);
-    balances[msg.sender] -= amount;                   // состояние обновлено ПОЗЖЕ — reentrancy
+    balances[msg.sender] -= amount;                   // state updated LATER — reentrancy
 }
 ```
