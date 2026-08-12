@@ -5,10 +5,11 @@ Postgres/pgvector, и на Qdrant без единой правки выше ад
 
 Отличия от pgvector, скрытые портом:
 - dense-поиск — родной cosine Qdrant;
-- полнотекст — full-text payload index + `MatchText`. Qdrant `scroll` не ранжирует
-  по релевантности (порядок ~ по point-id) и усекает до `top_k` первых совпадений,
-  поэтому sparse-сигнал грубее, чем ранжированный `ts_rank_cd` в Postgres; для RRF
-  это приемлемо (RRF ранжирует по позиции, а не по score);
+- полнотекста НЕТ: `search_text` всегда возвращает пусто. `scroll` + `MatchText`
+  находит совпадения, но не ранжирует их (порядок ~ по point-id), а контракт порта
+  требует упорядоченности — RRF весит по позиции, и произвольный порядок подмешивал
+  бы шум в метрику под видом sparse-сигнала. На этом бэкенде гибрид честно вырождается
+  в dense-only, и это видно в ablation, а не прячется;
 - `Chunk.id` — произвольная строка, а point id в Qdrant обязан быть UUID/int, поэтому
   id детерминированно хешируется в UUID (`uuid5`), а оригинал лежит в payload;
 - отсутствующий класс пишем как `general` при записи — эквивалент COALESCE в pgvector;
@@ -37,7 +38,6 @@ from qdrant_client.http.models import (
     FieldCondition,
     Filter,
     HasIdCondition,
-    MatchText,
     MatchValue,
     PayloadSchemaType,
     PointStruct,
@@ -126,19 +126,18 @@ class QdrantStore:
     def search_text(
         self, query: str, *, top_k: int = 5, vuln_class: str | None = None
     ) -> list[RetrievedChunk]:
-        must: list[Any] = [FieldCondition(key="content", match=MatchText(text=query))]
-        class_filter = self._class_filter(vuln_class)
-        if class_filter is not None:
-            must.append(class_filter)
-        points, _ = self._client().scroll(
-            self._collection,
-            scroll_filter=Filter(must=must),
-            limit=top_k,
-            with_payload=True,
-            with_vectors=False,
-        )
-        # scroll не ранжирует — отдаём нейтральный score, RRF работает по рангу
-        return [self._to_result(point.payload, 1.0) for point in points]
+        """Всегда пусто: этот бэкенд не умеет ранжировать полнотекст (см. контракт порта).
+
+        `MatchText` через `scroll` находит совпадения, но `scroll` не ранжирует — он
+        отдаёт их в порядке point-id. Раньше этот произвольный порядок уходил в
+        `reciprocal_rank_fusion`, который весит по позиции, то есть в метрику качества
+        подмешивался чистый шум и выдавал себя за sparse-сигнал.
+
+        Честная деградация вместо тихого шума: на Qdrant гибрид вырождается в dense, и
+        это видно в ablation-таблице. Вернуть настоящий sparse можно только нативными
+        sparse-векторами Qdrant — это отдельная работа, а не правка в этой функции.
+        """
+        return []
 
     def close(self) -> None:
         with self._lock:
