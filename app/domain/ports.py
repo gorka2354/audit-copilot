@@ -12,7 +12,7 @@ from typing import Protocol, runtime_checkable
 
 from app.domain.llm import LLMResponse, Message
 from app.domain.models import Finding, SoliditySource
-from app.domain.rag import Chunk, RetrievedChunk
+from app.domain.rag import Chunk, EmbedTask, RetrievedChunk
 
 
 @runtime_checkable
@@ -63,8 +63,19 @@ class Embedder(Protocol):
     name: str
     dimension: int
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
-        """Векторизовать батч текстов (порядок сохраняется)."""
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
+        """Векторизовать батч текстов под задачу `task` (порядок сохраняется).
+
+        Батч, а не одиночный текст, — сознательно: агент эмбеддит запросы по ВСЕМ
+        находкам контракта одним вызовом (`app/agent/auditor.py`), и одиночная
+        сигнатура превратила бы это в N сетевых запросов.
+
+        `task` с дефолтом `DOCUMENT` вместо отдельных методов на каждую задачу:
+        добавление третьей задачи не ломает ни один существующий вызов, а
+        документные точки (ingest) не правятся вовсе.
+        """
         ...
 
 

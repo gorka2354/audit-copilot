@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.domain.rag import Chunk, RetrievedChunk
+from app.domain.rag import Chunk, EmbedTask, RetrievedChunk
 from app.rag.classify import KeywordClassifier
 from app.rag.ingest import ingest
 from app.rag.retrieve import hybrid_retrieve, retrieve
@@ -16,7 +16,9 @@ class _FakeEmbedder:
         self._empty = empty
         self.calls: list[list[str]] = []
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
         self.calls.append(list(texts))
         return [] if self._empty else [[0.1, 0.2, 0.3] for _ in texts]
 

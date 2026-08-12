@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from app.domain.ports import Embedder, LLMProvider, VectorStore
-from app.domain.rag import Chunk, RetrievedChunk
+from app.domain.rag import Chunk, EmbedTask, RetrievedChunk
 from app.rag.rerank import llm_rerank
 
 
 def _embed_query(query: str, embedder: Embedder) -> list[float] | None:
     if not query.strip():
         return None
-    vectors = embedder.embed([query])
+    vectors = embedder.embed([query], task=EmbedTask.QUERY)
     return vectors[0] if vectors else None
 
 

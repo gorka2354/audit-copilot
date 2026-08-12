@@ -20,7 +20,7 @@ from app.api.dependencies import (
 from app.config import Settings
 from app.domain.llm import LLMError, LLMResponse, Message, TokenUsage
 from app.domain.models import CodeLocation, Finding, Severity, SoliditySource
-from app.domain.rag import Chunk, RetrievedChunk
+from app.domain.rag import Chunk, EmbedTask, RetrievedChunk
 from app.observability.budget import BudgetExceeded
 from app.rag.classify import KeywordClassifier
 
@@ -42,7 +42,9 @@ class _FakeEmbedder:
     name = "fake"
     dimension = 3
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
+    ) -> list[list[float]]:
         return [[0.1, 0.2, 0.3] for _ in texts]
 
 
