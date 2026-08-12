@@ -1,28 +1,34 @@
+---
+class: supply
+license: MIT
+origin: authored
+---
+
 # Token supply integrity
 
-## Что это
-Нарушение инвариантов эмиссии: неограниченный или недостаточно защищённый `mint`,
-рассинхрон между `totalSupply` и реальными балансами, двойной учёт при burn.
-Итог — инфляция предложения и обесценивание токена.
+## What it is
+A broken issuance invariant: an unlimited or insufficiently protected `mint`, a mismatch
+between `totalSupply` and the actual balances, double counting on burn. The result is
+supply inflation and a devalued token.
 
-## Как возникает
-- `mint` без ограничения прав или лимита (unprotected mint).
-- Обновление баланса без обновления `totalSupply` (или наоборот).
-- Fee-on-transfer/rebasing токены ломают наивный учёт полученной суммы.
+## How it happens
+- `mint` without an access restriction or a cap (unprotected mint).
+- A balance updated without updating `totalSupply`, or the other way round.
+- Fee-on-transfer or rebasing tokens breaking naive accounting of the amount received.
 
-## Признаки в коде
-- mint/burn без access-guard или supply-инварианта;
-- totalSupply integrity: баланс меняется мимо totalSupply;
-- inflation через повторный или неограниченный выпуск.
+## Signs in code
+- mint/burn with no access guard and no supply invariant;
+- a balance changing without `totalSupply` following it;
+- inflation through repeated or unbounded issuance.
 
-## Как чинить
-- Гейтить mint ролью, фиксировать max supply.
-- Держать `totalSupply` и сумму балансов согласованными в одной операции.
-- Мерить фактически полученную сумму (balance delta) для fee-on-transfer.
+## How to fix
+- Gate `mint` behind a role and fix a maximum supply.
+- Keep `totalSupply` and the sum of balances consistent within one operation.
+- Measure the amount actually received (balance delta) for fee-on-transfer tokens.
 
-## Пример
+## Example
 ```solidity
-function mint(address to, uint256 amt) external { // нет access control — произвольная эмиссия
+function mint(address to, uint256 amt) external { // no access control — arbitrary issuance
     balanceOf[to] += amt;
     totalSupply += amt;
 }

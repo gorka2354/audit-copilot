@@ -1,0 +1,15 @@
+---
+class: general
+source_id: SWC-104
+source_url: https://swcregistry.io/docs/SWC-104
+license: MIT
+retrieved: 2026-08-12
+---
+
+# Unchecked Call Return Value
+
+## Description
+The return value of a message call is not checked. Execution will resume even if the called contract throws an exception. If the call fails accidentally or an attacker forces the call to fail, this may cause unexpected behaviour in the subsequent program logic.
+
+## Remediation
+If you choose to use low-level call methods, make sure to handle the possibility that the call will fail by checking the return value.
