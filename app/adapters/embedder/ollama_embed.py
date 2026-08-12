@@ -43,18 +43,23 @@ class OllamaEmbedder:
         base_url: str = "http://localhost:11434",
         dimension: int = 768,
         client: httpx.Client | None = None,
+        task_prefixes: bool = True,
     ):
         self.model = model
         self.dimension = dimension
         self._base_url = base_url.rstrip("/")
         self._client = client or httpx.Client(timeout=_DEFAULT_TIMEOUT)
+        # `False` — базовая линия ablation: как эмбеддилось до этого инкремента.
+        # Существует, чтобы дельту от префиксов можно было ИЗМЕРИТЬ, а не заявить.
+        self._task_prefixes = task_prefixes
 
     def embed(
         self, texts: list[str], *, task: EmbedTask = EmbedTask.DOCUMENT
     ) -> list[list[float]]:
         if not texts:
             return []
-        prefixed = [f"{_TASK_PREFIX[task]}{text}" for text in texts]
+        prefix = _TASK_PREFIX[task] if self._task_prefixes else ""
+        prefixed = [f"{prefix}{text}" for text in texts]
         try:
             response = self._client.post(
                 f"{self._base_url}/api/embed", json={"model": self.model, "input": prefixed}
