@@ -15,7 +15,7 @@ from app.domain.ports import Classifier, Embedder
 _CLASS_KEYWORDS: dict[str, tuple[str, ...]] = {
     "reentrancy": ("reentran", "external call", "nonreentrant", "checks-effects", "cei"),
     "oracle": ("oracle", "chainlink", "price feed", "staleness", "spot price", "twap", "pyth"),
-    "access": ("access control", "onlyowner", "unprotected", "privileged", "ungated", "authoriz"),
+    "access": ("access control", "onlyowner", "unprotected", "privileged", "ungated", "authoriz", "delegatecall"),
     "supply": ("mint", "burn", "totalsupply", "inflation", "supply integrity"),
     "precision": (
         "precision",
@@ -46,7 +46,8 @@ CLASS_DESCRIPTIONS: dict[str, str] = {
     "reentrancy": "reentrancy: external call before the state write, missing nonReentrant, "
     "checks-effects-interactions violation",
     "oracle": "price oracle manipulation, stale Chainlink feed, spot AMM price, missing TWAP",
-    "access": "missing access control, unprotected privileged setter, no onlyOwner or auth guard",
+    "access": "missing access control, unprotected privileged setter, no onlyOwner or auth guard, "
+    "delegatecall to an untrusted or caller-supplied callee (SWC-112)",
     "supply": "token supply integrity, unchecked mint or burn, totalSupply inflation",
     "precision": "precision loss, rounding, divide before multiply, unsafe downcast, overflow",
     "signature": "signature replay, ecrecover misuse, EIP-712 domain separator, ERC-1271",
